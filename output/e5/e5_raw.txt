@@ -1,0 +1,79 @@
+===== machines.txt
+linux-071 10.200.125.71 load=0.08 users=0
+linux-072 10.200.125.72 load=0.24 users=0
+linux-073 10.200.125.73 load=0.02 users=0
+linux-074 10.200.125.74 load=0.04 users=0
+linux-075 10.200.125.75 load=0.03 users=0
+linux-076 10.200.125.76 load=0.02 users=0
+linux-077 10.200.125.77 load=0.00 users=0
+linux-078 10.200.125.78 load=0.05 users=0
+
+===== build.txt
+rm -rf *.o server client router
+g++ -Wall -std=c++11   -c ServerPersistence.cpp ServerThread.cpp ServerSocket.cpp ServerMain.cpp ServerStub.cpp
+g++ -Wall -std=c++11   -c Socket.cpp ShardConfig.cpp Messages.cpp
+g++ -Wall -std=c++11   -c ClientSocket.cpp ClientStub.cpp ClientMain.cpp ClientThread.cpp ClientTimer.cpp
+g++ -pthread  -o server ServerPersistence.o ServerThread.o ServerSocket.o ServerMain.o ServerStub.o Socket.o ShardConfig.o Messages.o ClientSocket.o ClientStub.o 
+g++ -pthread  -o client ClientSocket.o ClientStub.o ClientMain.o ClientThread.o ClientTimer.o Socket.o ShardConfig.o Messages.o 
+g++ -Wall -std=c++11   -c RouterThread.cpp RouterMain.cpp
+g++ -pthread  -o router RouterThread.o RouterMain.o Socket.o ShardConfig.o Messages.o ServerSocket.o ServerStub.o ClientSocket.o ClientStub.o 
+
+===== config.txt
+0 10.200.125.73 52100 primary
+0 10.200.125.74 52101 backup1
+0 10.200.125.75 52102 backup2
+1 10.200.125.76 52110 primary
+1 10.200.125.77 52111 backup1
+1 10.200.125.78 52112 backup2
+
+
+===== logs/router_linux-071.log
+
+===== logs/server_0_backup1_linux-074.log
+Recovery time (ms): 2.87553
+
+===== logs/server_0_backup1_linux-074_restart.log
+Recovery time (ms): 1088.72
+
+===== logs/server_0_backup2_linux-075.log
+Recovery time (ms): 2.72421
+
+===== logs/server_0_backup2_linux-075_restart.log
+Recovery time (ms): 1070.54
+
+===== logs/server_0_primary_linux-073.log
+Recovery time (ms): 1.81647
+
+===== logs/server_0_primary_linux-073_restart.log
+Recovery time (ms): 909.75
+
+===== logs/server_1_backup1_linux-077.log
+Recovery time (ms): 3.48671
+
+===== logs/server_1_backup2_linux-078.log
+Recovery time (ms): 2.63743
+
+===== logs/server_1_primary_linux-076.log
+Recovery time (ms): 2.16312
+
+===== probe_no_b1.txt
+504.353	251.892	1294.851	1923.792
+ops 50
+
+===== probe_no_b2.txt
+647.992	259.259	1985.294	1501.058
+ops 50
+
+===== probe_shard0_down.txt
+697.467	332.472	2018.998	1401.457
+ops 50
+
+===== put.txt
+2970.774	1118.165	129799.447	1678.664
+ops 50000
+
+===== verify.txt
+346.046	233.042	3967.873	3604.723
+ops 50000
+keys 50000	wrong 0	misrouted 0	disagree 0	unreachable 0
+
