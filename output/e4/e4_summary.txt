@@ -1,0 +1,9 @@
+E4 Durability  run e4_20261203_083227
+topology        2 shards x 3 nodes, router linux-071, client linux-072
+dataset         datasets/e1_correctness.tsv (sha256 b2912915a5440e96fb2ceda6e9726d564359bb91d2daa6ed0fb80bb6f8edef6f)
+put             5 clients x 10000 ops (50K keys): avg 2918.870 us, min 1060.195 us, max 128967.163 us, 1707.929 ops/s
+crash           kill -9 all server and router processes
+verify          keys 50000, wrong 0, misrouted 0, disagree 0, unreachable 0
+recovery        max 941 ms (limit 5000 ms)
+pass rule       wrong = 0, misrouted = 0, disagree = 0, max recovery < 5000 ms
+result          PASS
