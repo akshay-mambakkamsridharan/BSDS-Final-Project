@@ -6,11 +6,12 @@
 ClientThreadClass::ClientThreadClass() {}
 
 void ClientThreadClass::ThreadBody(std::string ip, int port, int id, int orders, int type,
-		ShardConfig cfg) {
+		ShardConfig cfg, std::shared_ptr<const Dataset> data) {
 	customer_id = id;
 	num_orders = orders;
 	request_type = type;
 	config = cfg;
+	dataset = data;
 	if (!stub.Init(ip, port)) {
 		std::cout << "Thread " << customer_id << " failed to connect" << std::endl;
 		return;
@@ -22,8 +23,11 @@ void ClientThreadClass::ThreadBody(std::string ip, int port, int id, int orders,
 
 	for (int i = 0; i < num_orders; i++) {
 		KVRequest request;
-		std::string key = "key_" + std::to_string(customer_id) + "_" + std::to_string(i);
-		std::string value = "value_" + std::to_string(customer_id) + "_" + std::to_string(i);
+		// thread c uses records c * ops ... (c + 1) * ops - 1 of the dataset
+		const std::pair<std::string, std::string> &record =
+			(*dataset)[customer_id * num_orders + i];
+		std::string key = record.first;
+		std::string value = record.second;
 
 		if (request_type == KV_PUT) {
 			request.SetRequest(KV_PUT, key, value);
