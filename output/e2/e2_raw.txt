@@ -1,0 +1,320 @@
+===== machines.txt
+linux-071 10.200.125.71 load=0.00 users=0
+linux-072 10.200.125.72 load=0.00 users=0
+linux-073 10.200.125.73 load=0.00 users=0
+linux-074 10.200.125.74 load=0.00 users=0
+linux-075 10.200.125.75 load=0.58 users=0
+linux-076 10.200.125.76 load=0.00 users=0
+linux-077 10.200.125.77 load=0.00 users=0
+linux-078 10.200.125.78 load=0.00 users=0
+linux-080 10.200.125.80 load=0.00 users=0
+linux-081 10.200.125.81 load=0.00 users=0
+linux-082 10.200.125.82 load=0.00 users=0
+
+===== build.txt
+rm -rf *.o server client router
+g++ -Wall -std=c++11   -c ServerPersistence.cpp ServerThread.cpp ServerSocket.cpp ServerMain.cpp ServerStub.cpp
+g++ -Wall -std=c++11   -c Socket.cpp ShardConfig.cpp Messages.cpp
+g++ -Wall -std=c++11   -c ClientSocket.cpp ClientStub.cpp ClientMain.cpp ClientThread.cpp ClientTimer.cpp
+g++ -pthread  -o server ServerPersistence.o ServerThread.o ServerSocket.o ServerMain.o ServerStub.o Socket.o ShardConfig.o Messages.o ClientSocket.o ClientStub.o 
+g++ -pthread  -o client ClientSocket.o ClientStub.o ClientMain.o ClientThread.o ClientTimer.o Socket.o ShardConfig.o Messages.o 
+g++ -Wall -std=c++11   -c RouterThread.cpp RouterMain.cpp
+g++ -pthread  -o router RouterThread.o RouterMain.o Socket.o ShardConfig.o Messages.o ServerSocket.o ServerStub.o ClientSocket.o ClientStub.o 
+
+===== n1_r1/config.txt
+0 10.200.125.73 52100 primary
+0 10.200.125.74 52101 backup1
+0 10.200.125.75 52102 backup2
+
+
+===== n1_r1/logs/router_linux-071.log
+
+===== n1_r1/logs/server_0_backup1_linux-074.log
+Recovery time (ms): 2.91788
+
+===== n1_r1/logs/server_0_backup2_linux-075.log
+Recovery time (ms): 3.37413
+
+===== n1_r1/logs/server_0_primary_linux-073.log
+Recovery time (ms): 2.19606
+
+===== n1_r1/put.txt
+8917.902	5857.509	364765.377	893.661
+ops 80000
+
+===== n1_r2/config.txt
+0 10.200.125.73 52100 primary
+0 10.200.125.74 52101 backup1
+0 10.200.125.75 52102 backup2
+
+
+===== n1_r2/logs/router_linux-071.log
+
+===== n1_r2/logs/server_0_backup1_linux-074.log
+Recovery time (ms): 2.4689
+
+===== n1_r2/logs/server_0_backup2_linux-075.log
+Recovery time (ms): 2.4795
+
+===== n1_r2/logs/server_0_primary_linux-073.log
+Recovery time (ms): 2.6132
+
+===== n1_r2/put.txt
+8332.908	5507.462	374110.882	956.099
+ops 80000
+
+===== n1_r3/config.txt
+0 10.200.125.73 52100 primary
+0 10.200.125.74 52101 backup1
+0 10.200.125.75 52102 backup2
+
+
+===== n1_r3/logs/router_linux-071.log
+
+===== n1_r3/logs/server_0_backup1_linux-074.log
+Recovery time (ms): 3.63067
+
+===== n1_r3/logs/server_0_backup2_linux-075.log
+Recovery time (ms): 2.66941
+
+===== n1_r3/logs/server_0_primary_linux-073.log
+Recovery time (ms): 2.0418
+
+===== n1_r3/put.txt
+8086.893	4168.878	371696.011	985.114
+ops 80000
+
+===== n2_r1/config.txt
+0 10.200.125.73 52100 primary
+0 10.200.125.74 52101 backup1
+0 10.200.125.75 52102 backup2
+1 10.200.125.76 52110 primary
+1 10.200.125.77 52111 backup1
+1 10.200.125.78 52112 backup2
+
+
+===== n2_r1/logs/router_linux-071.log
+
+===== n2_r1/logs/server_0_backup1_linux-074.log
+Recovery time (ms): 2.14852
+
+===== n2_r1/logs/server_0_backup2_linux-075.log
+Recovery time (ms): 3.46055
+
+===== n2_r1/logs/server_0_primary_linux-073.log
+Recovery time (ms): 2.18025
+
+===== n2_r1/logs/server_1_backup1_linux-077.log
+Recovery time (ms): 2.55746
+
+===== n2_r1/logs/server_1_backup2_linux-078.log
+Recovery time (ms): 3.1797
+
+===== n2_r1/logs/server_1_primary_linux-076.log
+Recovery time (ms): 2.34767
+
+===== n2_r1/put.txt
+4286.265	1011.225	194022.966	1852.231
+ops 80000
+
+===== n2_r2/config.txt
+0 10.200.125.73 52100 primary
+0 10.200.125.74 52101 backup1
+0 10.200.125.75 52102 backup2
+1 10.200.125.76 52110 primary
+1 10.200.125.77 52111 backup1
+1 10.200.125.78 52112 backup2
+
+
+===== n2_r2/logs/router_linux-071.log
+
+===== n2_r2/logs/server_0_backup1_linux-074.log
+Recovery time (ms): 3.59457
+
+===== n2_r2/logs/server_0_backup2_linux-075.log
+Recovery time (ms): 2.89106
+
+===== n2_r2/logs/server_0_primary_linux-073.log
+Recovery time (ms): 2.38965
+
+===== n2_r2/logs/server_1_backup1_linux-077.log
+Recovery time (ms): 2.67587
+
+===== n2_r2/logs/server_1_backup2_linux-078.log
+Recovery time (ms): 3.11186
+
+===== n2_r2/logs/server_1_primary_linux-076.log
+Recovery time (ms): 2.70585
+
+===== n2_r2/put.txt
+4499.002	1078.339	212842.022	1767.587
+ops 80000
+
+===== n2_r3/config.txt
+0 10.200.125.73 52100 primary
+0 10.200.125.74 52101 backup1
+0 10.200.125.75 52102 backup2
+1 10.200.125.76 52110 primary
+1 10.200.125.77 52111 backup1
+1 10.200.125.78 52112 backup2
+
+
+===== n2_r3/logs/router_linux-071.log
+
+===== n2_r3/logs/server_0_backup1_linux-074.log
+Recovery time (ms): 2.78928
+
+===== n2_r3/logs/server_0_backup2_linux-075.log
+Recovery time (ms): 2.80494
+
+===== n2_r3/logs/server_0_primary_linux-073.log
+Recovery time (ms): 2.10805
+
+===== n2_r3/logs/server_1_backup1_linux-077.log
+Recovery time (ms): 2.9751
+
+===== n2_r3/logs/server_1_backup2_linux-078.log
+Recovery time (ms): 2.6247
+
+===== n2_r3/logs/server_1_primary_linux-076.log
+Recovery time (ms): 2.37999
+
+===== n2_r3/put.txt
+4446.400	1148.545	179675.562	1787.326
+ops 80000
+
+===== n3_r1/config.txt
+0 10.200.125.73 52100 primary
+0 10.200.125.74 52101 backup1
+0 10.200.125.75 52102 backup2
+1 10.200.125.76 52110 primary
+1 10.200.125.77 52111 backup1
+1 10.200.125.78 52112 backup2
+2 10.200.125.80 52120 primary
+2 10.200.125.81 52121 backup1
+2 10.200.125.82 52122 backup2
+
+
+===== n3_r1/logs/router_linux-071.log
+
+===== n3_r1/logs/server_0_backup1_linux-074.log
+Recovery time (ms): 2.12998
+
+===== n3_r1/logs/server_0_backup2_linux-075.log
+Recovery time (ms): 3.26918
+
+===== n3_r1/logs/server_0_primary_linux-073.log
+Recovery time (ms): 2.9687
+
+===== n3_r1/logs/server_1_backup1_linux-077.log
+Recovery time (ms): 2.7212
+
+===== n3_r1/logs/server_1_backup2_linux-078.log
+Recovery time (ms): 3.41592
+
+===== n3_r1/logs/server_1_primary_linux-076.log
+Recovery time (ms): 2.31059
+
+===== n3_r1/logs/server_2_backup1_linux-081.log
+Recovery time (ms): 3.19398
+
+===== n3_r1/logs/server_2_backup2_linux-082.log
+Recovery time (ms): 2.82499
+
+===== n3_r1/logs/server_2_primary_linux-080.log
+Recovery time (ms): 3.18056
+
+===== n3_r1/put.txt
+3391.870	1175.522	105005.741	2345.130
+ops 80000
+
+===== n3_r2/config.txt
+0 10.200.125.73 52100 primary
+0 10.200.125.74 52101 backup1
+0 10.200.125.75 52102 backup2
+1 10.200.125.76 52110 primary
+1 10.200.125.77 52111 backup1
+1 10.200.125.78 52112 backup2
+2 10.200.125.80 52120 primary
+2 10.200.125.81 52121 backup1
+2 10.200.125.82 52122 backup2
+
+
+===== n3_r2/logs/router_linux-071.log
+
+===== n3_r2/logs/server_0_backup1_linux-074.log
+Recovery time (ms): 2.95513
+
+===== n3_r2/logs/server_0_backup2_linux-075.log
+Recovery time (ms): 2.87526
+
+===== n3_r2/logs/server_0_primary_linux-073.log
+Recovery time (ms): 2.17267
+
+===== n3_r2/logs/server_1_backup1_linux-077.log
+Recovery time (ms): 2.88746
+
+===== n3_r2/logs/server_1_backup2_linux-078.log
+Recovery time (ms): 2.58435
+
+===== n3_r2/logs/server_1_primary_linux-076.log
+Recovery time (ms): 2.20749
+
+===== n3_r2/logs/server_2_backup1_linux-081.log
+Recovery time (ms): 3.30521
+
+===== n3_r2/logs/server_2_backup2_linux-082.log
+Recovery time (ms): 2.66932
+
+===== n3_r2/logs/server_2_primary_linux-080.log
+Recovery time (ms): 3.3328
+
+===== n3_r2/put.txt
+3266.427	1062.946	101242.152	2433.941
+ops 80000
+
+===== n3_r3/config.txt
+0 10.200.125.73 52100 primary
+0 10.200.125.74 52101 backup1
+0 10.200.125.75 52102 backup2
+1 10.200.125.76 52110 primary
+1 10.200.125.77 52111 backup1
+1 10.200.125.78 52112 backup2
+2 10.200.125.80 52120 primary
+2 10.200.125.81 52121 backup1
+2 10.200.125.82 52122 backup2
+
+
+===== n3_r3/logs/router_linux-071.log
+
+===== n3_r3/logs/server_0_backup1_linux-074.log
+Recovery time (ms): 2.98582
+
+===== n3_r3/logs/server_0_backup2_linux-075.log
+Recovery time (ms): 2.29268
+
+===== n3_r3/logs/server_0_primary_linux-073.log
+Recovery time (ms): 2.1699
+
+===== n3_r3/logs/server_1_backup1_linux-077.log
+Recovery time (ms): 2.67016
+
+===== n3_r3/logs/server_1_backup2_linux-078.log
+Recovery time (ms): 2.40856
+
+===== n3_r3/logs/server_1_primary_linux-076.log
+Recovery time (ms): 2.19364
+
+===== n3_r3/logs/server_2_backup1_linux-081.log
+Recovery time (ms): 2.91108
+
+===== n3_r3/logs/server_2_backup2_linux-082.log
+Recovery time (ms): 3.01523
+
+===== n3_r3/logs/server_2_primary_linux-080.log
+Recovery time (ms): 2.97054
+
+===== n3_r3/put.txt
+3379.704	1064.547	102205.850	2353.951
+ops 80000
+

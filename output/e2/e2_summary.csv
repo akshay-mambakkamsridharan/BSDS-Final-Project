@@ -1,0 +1,4 @@
+shards,mean_writes_per_s,min_writes_per_s,max_writes_per_s,speedup_vs_1_shard
+1,944.958,893.661,985.114,1.000
+2,1802.381,1767.587,1852.231,1.907
+3,2377.674,2345.130,2433.941,2.516
