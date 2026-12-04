@@ -1,12 +1,12 @@
 ===== machines.txt
-linux-071 10.200.125.71 load=0.00 users=0
+linux-071 10.200.125.71 load=0.16 users=2
 linux-072 10.200.125.72 load=0.00 users=0
-linux-073 10.200.125.73 load=0.03 users=0
-linux-074 10.200.125.74 load=0.00 users=0
-linux-075 10.200.125.75 load=0.00 users=0
-linux-076 10.200.125.76 load=0.02 users=0
+linux-073 10.200.125.73 load=0.02 users=0
+linux-074 10.200.125.74 load=0.01 users=0
+linux-075 10.200.125.75 load=0.03 users=2
+linux-076 10.200.125.76 load=0.00 users=0
 linux-077 10.200.125.77 load=0.00 users=0
-linux-078 10.200.125.78 load=0.00 users=0
+linux-078 10.200.125.78 load=0.01 users=0
 
 ===== build.txt
 rm -rf *.o server client router
@@ -32,47 +32,47 @@ g++ -pthread  -o router RouterThread.o RouterMain.o Socket.o ShardConfig.o Messa
 ===== logs/router_linux-071_restart.log
 
 ===== logs/server_0_backup1_linux-074.log
-Recovery time (ms): 2.80724
+Recovery time (ms): 2.38205
 
 ===== logs/server_0_backup1_linux-074_restart.log
-Recovery time (ms): 1057.84
+Recovery time (ms): 1122.95
 
 ===== logs/server_0_backup2_linux-075.log
-Recovery time (ms): 2.85805
+Recovery time (ms): 3.31343
 
 ===== logs/server_0_backup2_linux-075_restart.log
-Recovery time (ms): 1070.48
+Recovery time (ms): 1080.21
 
 ===== logs/server_0_primary_linux-073.log
-Recovery time (ms): 1.99547
+Recovery time (ms): 2.1926
 
 ===== logs/server_0_primary_linux-073_restart.log
-Recovery time (ms): 922.941
+Recovery time (ms): 929.279
 
 ===== logs/server_1_backup1_linux-077.log
-Recovery time (ms): 2.794
+Recovery time (ms): 2.75306
 
 ===== logs/server_1_backup1_linux-077_restart.log
-Recovery time (ms): 1042.57
+Recovery time (ms): 1054.5
 
 ===== logs/server_1_backup2_linux-078.log
-Recovery time (ms): 2.78714
+Recovery time (ms): 2.84239
 
 ===== logs/server_1_backup2_linux-078_restart.log
-Recovery time (ms): 1043.68
+Recovery time (ms): 1025.08
 
 ===== logs/server_1_primary_linux-076.log
-Recovery time (ms): 2.30073
+Recovery time (ms): 2.22247
 
 ===== logs/server_1_primary_linux-076_restart.log
-Recovery time (ms): 881.9
+Recovery time (ms): 885.469
 
 ===== put.txt
-2918.870	1060.195	128967.163	1707.929
+3069.282	1051.285	129224.520	1622.577
 ops 50000
 
 ===== verify.txt
-350.709	243.254	4292.216	3508.117
+344.854	237.193	7848.326	3333.072
 ops 50000
 keys 50000	wrong 0	misrouted 0	disagree 0	unreachable 0
 

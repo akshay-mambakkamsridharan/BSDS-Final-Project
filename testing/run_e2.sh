@@ -21,7 +21,7 @@
 set -u
 
 # ---------------------------------------------------------------- settings
-KUSER=zkarthikb
+KUSER=YOUR_KHOURY_USERNAME      # replace with your Khoury username (passwordless SSH key required)
 DOMAIN=khoury.northeastern.edu
 
 ROUTER_HOST=linux-071
@@ -29,7 +29,7 @@ CLIENT_HOST=linux-072
 # shard s uses SHARD_HOSTS[s]: "primary backup1 backup2"
 SHARD_HOSTS=("linux-073 linux-074 linux-075" \
              "linux-076 linux-077 linux-078" \
-             "linux-080 linux-081 linux-082")
+             "linux-082 linux-084 linux-085")
 ROLES=(primary backup1 backup2)
 
 SHARD_COUNTS=(1 2 3)

@@ -1,7 +1,7 @@
-E5 Fault Tolerance  run e5_20261203_083447
+E5 Fault Tolerance  run e5_20261203_140932
 topology        2 shards x 3 nodes, router linux-071, client linux-072
 dataset         datasets/e1_correctness.tsv (sha256 b2912915a5440e96fb2ceda6e9726d564359bb91d2daa6ed0fb80bb6f8edef6f)
-put             5 clients x 10000 ops (50K keys): avg 2970.774 us, min 1118.165 us, max 129799.447 us, 1678.664 ops/s
+put             5 clients x 10000 ops (50K keys): avg 2951.908 us, min 1073.078 us, max 133603.205 us, 1687.025 ops/s
 kill sequence   shard 0: backup2 -> backup1 -> primary (linux-075, linux-074, linux-073)
 probe           1 x 50 Gets at each degradation stage (shard 1 serves throughout)
 restart order   shard 0: primary -> backup1 -> backup2

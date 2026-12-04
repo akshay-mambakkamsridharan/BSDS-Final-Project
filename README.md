@@ -1,182 +1,124 @@
-PA3 extension · review notes
+# Sharded Key-Value Store with Persistence
 
-# Sharded KV Store Review
+A sharded key-value store built on the PA3 codebase. A router sends each key to a shard chosen by `hash(key) % N`. Each shard is a 3-node replication chain (primary → backup1 → backup2). Every node keeps a write-ahead log with periodic snapshots, and a restarted node recovers from its snapshot and log, then catches up from a live peer.
 
-What has been built on top of the PA3 codebase: a sharded key-value store with 3-node replication chains and a write-ahead log. This covers what each module does, what was added beyond the plan, what is not built, known weaknesses, and what was tested.
-
-**Built**All 7 modules from the plan, plus tooling for E1, E4 and E5
-
-**Tested**Localhost only: 2 shards × 3 nodes, router and clients
-
-**Not yet done**Runs of E1–E5 on the Khoury cluster
-
-## System in one paragraph
-
-Clients connect to a router over TCP. The router computes `hash(key) % N` to pick the shard. Writes (Put, Delete) go to the shard's primary, which appends to its WAL with fsync, updates its in-memory map and forwards to backup 1. Backup 1 does the same and forwards to backup 2, and the ack travels back up the chain to the client. Reads (Get) go to any live replica of the shard, round-robin. A restarted node loads its snapshot, replays its WAL, then catches up from a live peer.
-
-## Modules
-
-All code is in `factory_src/`. Each module is listed with its files and what it does.
-
-### 1. Messages (modified)
-
-`Messages.h`, `Messages.cpp`
-
-- `KVRequest` (operation, key, value) and `KVResponse` (status, value) replace `CustomerRequest`, `RobotInfo`, `CustomerRecord` and `ReplicationRequest`.
-- Same Marshal/Unmarshal pattern as PA3, with integers in network byte order.
-- Request header is 12 bytes (operation, key length, value length), followed by the key and value bytes. Response header is 8 bytes (status, value length), followed by the value.
-- Operations: Put = 1, Get = 2, Delete = 3. Status: OK = 0, NOT_FOUND = 1, ERROR = 2.
-- Keys are limited to 256 bytes and values to 4 KB. Lengths outside these limits are rejected on receive.
-- Connection identities: `CLIENT_IDENTITY` = 1 (normal requests), `SYNC_IDENTITY` = 2 (recovery copy).
-
-### 2. Shard Config + Key Hashing (new)
-
-`ShardConfig.h`, `ShardConfig.cpp`
-
-- Reads a config file with one node per line: `shard_id node_ip port role`, where role is `primary`, `backup1` or `backup2`.
-- Sorts each shard's nodes into chain order: primary → backup1 → backup2.
-- The number of shards is the number of shard ids in the file, fixed at startup.
-- Fewer than 3 nodes per shard is allowed, which is how E3 varies replicas from 1 to 3.
-- `ShardForKey(key)` = `std::hash<std::string>()(key) % N`. Only the router uses it for routing; verify mode uses it to check routing.
-
-### 3. Router + Shard Map (new)
-
-`RouterMain.cpp`, `RouterThread.h`, `RouterThread.cpp`
-
-- Accepts client connections and starts one thread per client, like PA3's EngineerThread.
-- Each router thread keeps its own connections to every node.
-- **Writes:** sent to the first live node in chain order, which acts as the current primary. If the primary is dead, backup 1 takes writes.
-- **Reads:** round-robin across all replicas of the shard. On a socket error the router skips that node and retries on the next one.
-- **Dead nodes:** detected through socket errors. There is no permanent dead list; the next request that needs the node tries to connect again, so restarted nodes are picked up automatically.
-- If no node in a shard can be reached, the client gets status ERROR.
-
-### 4. Client (modified)
-
-`ClientMain.cpp`, `ClientThread.h`, `ClientThread.cpp`, `ClientStub.*`
-
-- Connects to the router instead of a server.
-- Operation 1 = Put, 2 = Get, 3 = Delete. Each client thread uses keys `key_<client>_<i>` and values `value_<client>_<i>`.
-- Prints the same stats line as PA3: average latency, min, max (µs), throughput (ops/s).
-- **Operation 4 = Verify** (added for the evaluation; see below).
-
-### 5. WAL + Snapshot (new)
-
-`ServerPersistence.h`, `ServerPersistence.cpp`
-
-- Every Put and Delete is appended to the WAL and flushed with `fsync` before the in-memory map is updated.
-- Deletes are written as tombstones, and the map keeps them, so replay does not bring deleted keys back.
-- Every 10,000 WAL appends, a snapshot of the full map, tombstones included, is written to a temp file, fsynced and renamed into place. Then the WAL is truncated.
-- WAL and snapshot records use the same marshalled `KVRequest` format.
-- On replay, a partial record left at the end of the WAL by a crash is cut off.
-- Files are named per node, `wal_<shard>_<role>.log` and `snapshot_<shard>_<role>.dat`, because Khoury home directories are shared across machines.
-
-### 6. PA3 Chain Replication (modified)
-
-`ServerThread.h`, `ServerThread.cpp`, `ServerMain.cpp`, `ServerStub.*`
-
-- The PA3 threading model is reused: one EngineerThread per connection plus the producer-consumer queue feeding the `AdminThread`.
-- Gets are answered directly from the map by the EngineerThread.
-- Puts and Deletes are queued to the single `AdminThread`, which runs: WAL append + fsync → map update → forward to the next node with a `ClientStub` and wait for its ack → maybe snapshot → reply.
-- Writes from the router and writes from the previous node are handled the same way, so any node can act as head.
-- If the next node fails with a socket error, it is skipped and the one after is tried, so the chain shortens. The tail acks itself.
-- The class `RobotFactory` was renamed `KVStore`. `ServerPfaStub` was removed; it is replaced by chain forwarding through `ClientStub`.
-- Server command line: `server [config file] [shard id] [role]`. The node's port comes from the config.
-
-### 7. Recovery (modified)
-
-`ServerThread.cpp` (`Recover`, `CatchUpFromPeer`, `SyncRole`)
-
-1. Load the latest snapshot.
-2. Replay the WAL on top of it.
-3. Catch up from a live peer:
-   - The nearest live predecessor in chain order is tried first; if none is alive, the nearest live successor is used.
-   - The peer takes its write lock and sends its whole map, tombstones included.
-   - The restarted node replaces its map with the copy and saves it as a snapshot.
-   - Only then does it start listening, and it tells the peer it is ready.
-   - The peer drops its connections to the next nodes and releases its write lock. Its next write connects fresh and reaches the restarted node.
-
-Holding the lock until the node is listening means no write can arrive between the copy and the node rejoining the chain. Listening only after the copy avoids a deadlock: otherwise the peer could connect to the restarted node and wait for a reply, while the restarted node waits for the peer's lock.
-
-## Added beyond the plan
-
-None of these contradict the plan. Each one fills a gap the plan leaves open or provides tooling the evaluation needs.
-
-| Addition | Why |
+| Path | Contents |
 | --- | --- |
-| verify Client operation 4: `client ... 4 config.txt` | E1, E4 and E5 need to read every key from every replica. For each key it reads through the router and directly from every node. It prints `wrong` (router value ≠ written value), `misrouted` (key found on another shard), `disagree` (a replica of the right shard lacks the value) and `unreachable` (nodes skipped). |
-| timing Each server prints `Recovery time (ms)` | For E4. Measured from process start to ready to serve reads, after snapshot, WAL replay and peer catch-up. |
-| rejoin Write lock + "ready" handshake during recovery | The plan does not say how a restarted node starts getting new writes again. This closes the gap without missed writes. |
-| snapshot The recovery copy is saved as one snapshot | Avoids one fsync per entry during recovery. The fsync-before-forward rule covers chain writes, and these are not chain writes. |
-| failover Writes go to backup 1 if the primary is dead | Consistent with "the router keeps track of who the current primary is". The router treats the first live node as primary. |
+| `factory_src/` | C++ source and Makefile. Builds `server`, `router` and `client`. |
+| `datasets/` | The two fixed datasets used by every experiment. |
+| `testing/` | `run_e1.sh` to `run_e5.sh`, one script per experiment. |
+| `output/` | Results, one folder per experiment (`output/e1/` to `output/e5/`). |
 
-## Differences from the plan's wording
+## Prerequisites
 
-- **Thread name:** the plan says "ExpertThread". The PA3 code has no such thread; `AdminThread` plays that role and keeps its name.
-- **Who writes the WAL:** Figure 2 says the EngineerThread calls the Persistence module. In the code, the EngineerThread puts the write on the producer-consumer queue and the AdminThread does the WAL append. The Modules section says to reuse that queue, and a single writer thread keeps writes in order down the chain.
-- **"Operations it missed":** recovery copies the peer's whole map, a superset of the missed operations. A peer's WAL may already have been truncated by a snapshot, so the full map is the simplest reliable source.
-- **Recovery time:** measured on the server up to ready-to-serve, not from the client's first successful read. This avoids comparing clocks on two machines.
+The scripts run on a local macOS or Linux machine (WSL on Windows) with `bash` 3.2 or later, `ssh` and `rsync`, plus a Northeastern VPN connection when off campus. Nothing has to be installed on the Khoury machines, because the code is built there with the cluster's own g++ and make. All commands below are run on the local machine from the repository root, with `<khoury_username>` replaced by a valid Khoury username.
 
-## Not built
+## Installing and compiling from scratch on Khoury
 
-- **Strong reads from the tail.** The plan mentions that a client can read from backup 2 for strong consistency. It was left out on purpose because no experiment (E1–E5) needs it. All reads are round-robin and eventually consistent.
+The code and datasets are copied to `~/bsds_kv` in the Khoury home directory and built there. Khoury home directories are shared, so one build works on every machine. The experiment scripts repeat these steps automatically before every run, so this section is only needed to build or run the system by hand.
 
-## Known weaknesses
-
-Fixing either of these would need a version or sequence number on every write. That would add a field to `KVRequest`, which the plan defines as (operation, key, value), and change the WAL format and chain write path. So they are documented, not fixed.
-
-**1. A whole shard down, restarted in the wrong order.** If a node with older data starts first, the others can copy its old values. Procedure: start first the node that died last. In E5 that is the primary, so config order works. In E4 all nodes die at the same moment, so any order works.
-
-**2. Primary restarted while its backups are still taking writes.** A write that reaches a backup just before the restarted primary starts listening can be missed on the primary. This comes from reasoning about the code; the local test did not hit it. No experiment does this, because E5 kills the primary last.
-
-Other limits from the plan's assumptions: the router is a single point of failure, and the number of shards is fixed at startup.
-
-## Local test results
-
-Localhost, 2 shards × 3 nodes, 1 router. Throughput numbers come from one machine with a local SSD and will differ on Khoury, where home directories are network-mounted and every write is fsynced at 3 nodes.
-
-| Test | Result |  |
-| --- | --- | --- |
-| Put then verify, 60,000 keys, through the router and every replica | wrong 0 · misrouted 0 · disagree 0 | pass |
-| 4 backups killed and restarted while 60,000 writes were running, then verify | wrong 0 · misrouted 0 · disagree 0 | pass |
-| E4 style: `kill -9` on all 6 nodes, restart, verify | all keys correct · recovery 79–226 ms per node | pass |
-| E5 sequence on shard 0 (kill tail, write, kill backup 1, write, kill primary) | shard 1 fully served while shard 0 was down | pass |
-| Shard 0 restarted in config order, then verify | wrong 0 · misrouted 0 · disagree 0 | pass |
-| Primary restarted while its backups kept serving writes | wrong 0 · misrouted 0 · disagree 0 | pass |
-| Deletes, then `kill -9` all and restart | deleted keys stayed deleted | pass |
-| Verify mode catches errors (10,000 keys deleted on purpose) | wrong 10,000 · disagree 30,000 | as expected |
-| 8 clients × 10,000 writes / reads | \~13.6K writes/s · \~88K reads/s | local only |
-
-## Build and run
-
+```bash
+rsync -a --exclude '*.o' --exclude client --exclude router --exclude server factory_src datasets <khoury_username>@linux-071.khoury.northeastern.edu:bsds_kv/
 ```
-cd factory_src
-make            # builds server, router, client
-
-# config.txt, one line per node:  shard_id node_ip port role
-0 <ip> 20000 primary
-0 <ip> 20001 backup1
-0 <ip> 20002 backup2
-1 <ip> 20010 primary
-...
-
-./router [port] config.txt                                   # start first
-./server config.txt [shard id] [primary|backup1|backup2]     # then each node
-./client [router ip] [router port] [# clients] [# ops] [1|2|3]
-./client [router ip] [router port] [# clients] [# ops] 4 config.txt   # verify
+```bash
+ssh <khoury_username>@linux-071.khoury.northeastern.edu
+```
+```bash
+cd ~/bsds_kv/factory_src && make clean && make
 ```
 
-- Get each machine's IP with `hostname -i`. Ports in 10000–65535.
-- The router and every node use the same config file. The parser does not accept comment lines.
-- Run verify with the same client count and op count used for the Put run, so it checks the same keys.
-- Pass condition for E1, E4 and E5: `wrong 0 misrouted 0 disagree 0`.
-- When restarting a whole shard, start first the node that died last.
+The build produces `server`, `router` and `client` in `~/bsds_kv/factory_src`. Their command lines are:
 
-## Experiment readiness
+```
+router <port> <config file>
+server <config file> <shard id> <primary|backup1|backup2>
+client <router ip> <router port> <# clients> <# ops per client> <op> <dataset file> [config file]
+```
 
-| Experiment | How to run it |
-| --- | --- |
-| E1 Correctness | Put with op 1, wait for writes to finish, then verify with op 4. |
-| E2 Write scalability | `client ... 8 10000 1` with configs for 1, 2 and 3 shards. |
-| E3 Read scalability | Put the dataset with op 1, then read with op 2, using configs with 1, 2 and 3 replicas per shard. |
-| E4 Durability | Put 50K keys, `kill -9` all nodes, restart, read each server's recovery-time line, verify with op 4. |
-| E5 Fault tolerance | Kill nodes in the plan's order and check with op 4 at each stage. Restart the shard primary first. |
+The client operation is 1 for Put, 2 for Get, 3 for Delete and 4 for Verify (Verify needs the config file). The config file has one line per node: `<shard id> <ip> <port> <role>`.
+
+## Running the experiments
+
+**Step 1: Generate an SSH key pair.** The scripts call `ssh` and `rsync` with `BatchMode=yes`, so login must work with a key and no password. This step can be skipped if `~/.ssh/id_ed25519.pub` already exists. A key protected by a passphrase must first be loaded with `ssh-add ~/.ssh/id_ed25519`.
+
+```bash
+ssh-keygen -t ed25519 -C "khoury"
+```
+
+**Step 2: Install the public key on Khoury.** `ssh-copy-id` adds the public key to `~/.ssh/authorized_keys` on Khoury, and this is the only step that asks for the account password. Khoury home directories are on a shared NFS mount, so the key works on every `linux-XXX` machine.
+
+```bash
+ssh-copy-id -i ~/.ssh/id_ed25519.pub <khoury_username>@linux-071.khoury.northeastern.edu
+```
+
+**Step 3: Add the cluster hosts to `known_hosts`.** With `BatchMode=yes`, ssh cannot ask to accept a new host key, so the scripts would stop with "Host key verification failed". Each host is therefore contacted once by hand and its key accepted by typing `yes`. After that, each host prints its hostname without asking for a password.
+
+```bash
+for n in 071 072 073 074 075 076 077 078 082 084 085; do ssh <khoury_username>@linux-$n.khoury.northeastern.edu hostname; done
+```
+
+**Step 4: Configure the scripts.** In each script in `testing/`, find `KUSER=` and replace the placeholder after it with the Khoury username. Then make the scripts executable:
+
+```bash
+chmod +x testing/run_e*.sh
+```
+
+**Step 5: Run the experiments.** Each script deploys and runs its experiment across the Khoury machines on its own. It checks that every host is reachable, copies the code and datasets to Khoury, builds them, checks the dataset checksum and that ports 52000–52199 are free, starts the router and the nodes on separate machines, runs the workload, copies the results back and stops every process it started. The experiments use the same machines and ports, so they are run one at a time.
+
+```bash
+./testing/run_e1.sh
+```
+```bash
+./testing/run_e2.sh
+```
+```bash
+./testing/run_e3.sh
+```
+```bash
+./testing/run_e4.sh
+```
+```bash
+./testing/run_e5.sh
+```
+
+## Datasets
+
+Every experiment reads its keys and values from one of two fixed files in `datasets/`. Each line of a file holds one record: a key, a tab, then the value. Each client thread reads its own block of lines, so the same keys are written in the same order every run.
+
+`e1_correctness.tsv` has 80,000 records and is used by E1, E4 and E5. Besides ordinary random records, it includes edge cases:
+
+- 62 one-byte keys;
+- 547 keys of the maximum length, 256 bytes;
+- 200 empty values;
+- 501 values of the maximum length, 4 KB.
+
+E4 and E5 use its first 50,000 records.
+
+`e2_e3_throughput.tsv` has 80,000 records and is used by E2 and E3. Every key is 16 bytes and every value is 128 bytes, so every request is the same size and the throughput measurements stay comparable from trial to trial.
+
+Both files were generated once from a fixed random seed and are never changed.
+
+**Checksum.** Each script stores the SHA-256 checksum of its dataset in its settings block. After copying the dataset to the Khoury servers, the script recomputes the checksum there and stops before starting anything if the two don't match. This guarantees that every run uses exactly the same data we used, byte for byte.
+
+## Experiments
+
+**E1, Correctness.** This test checks that every key goes to the right shard and that all copies agree. It starts 2 shards of 3 nodes each, plus the router, and 8 clients write 80,000 keys through the router. The client then reads every key back through the router and directly from all six replicas. For each key it checks four things:
+
+- the value is correct;
+- the key is on the shard its hash points to;
+- the key appears on no other shard;
+- all three replicas of the shard hold the same value.
+
+The test passes when no key is misrouted and no replicas disagree.
+
+**E2, Write scalability.** This test checks that write throughput grows as shards are added. It runs 1, 2 and 3 shards, each a 3-node chain, three times each in alternating order. Each trial starts from an empty cluster and writes 80,000 keys from 8 clients, and the script records the writes per second. The test passes when the average throughput rises from 1 to 2 to 3 shards, and 3 shards reach at least 1.8 times the 1-shard throughput.
+
+**E3, Read scalability.** This test checks that read throughput grows as replicas are added to a shard. It runs one shard with 1, 2 and 3 replicas, three times each. Each trial first loads 80,000 keys, which is not measured. Then 32 clients spread over 4 machines read them back together, 320,000 reads in total, while the script samples CPU and network use on the router and the replicas. The test passes when reads per second rise from 1 to 2 to 3 replicas.
+
+**E4, Durability.** This test checks that no committed data is lost when every node crashes at once. It writes 50,000 keys to 2 shards of 3 nodes. Every node and the router are then killed with `kill -9`, as in a power failure. They are restarted from their own log and snapshot files, and every key is checked on every replica. The test passes when no key is wrong, misrouted or in disagreement, and every node recovers in under 5 seconds.
+
+**E5, Fault tolerance.** This test checks that the system keeps serving while nodes fail, and loses nothing. It writes 50,000 keys to 2 shards of 3 nodes, then kills shard 0's nodes one at a time: backup2, then backup1, then the primary. After each kill, 50 reads are sent through the router to confirm it still answers. Shard 0 is then restarted, primary first, and every key is checked. The test passes when no key is wrong, misrouted or in disagreement after the restart.
+
+## Output
+
+Each script copies its results back to the local machine and writes them to `output/eN/` on its own. A failed run keeps the previous results, and a new completed run replaces them. The first file to read is `eN_summary.txt`, which lists the settings, the main numbers, the pass rule and the final PASS or FAIL. `eN_results.csv` holds the measurements, with one row per trial for E2 and E3 and one row per run for E1, E4 and E5. For E2 and E3, `eN_summary.csv` also gives the average, lowest and highest value and the speedup for each shard or replica count. `eN_raw.txt` holds everything behind the numbers, including machine load, build output, the config file, client output and every server log. If a run stops early, the script writes `eN_failed.txt` with the reason and keeps the previous results.

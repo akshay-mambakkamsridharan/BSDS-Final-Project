@@ -1,2 +1,2 @@
 run_id,keys,wrong,misrouted,disagree,unreachable,put_avg_us,put_min_us,put_max_us,put_ops_per_s,s0_pri_recovery_ms,s0_b1_recovery_ms,s0_b2_recovery_ms,result
-e5_20261203_083447,50000,0,0,0,0,2970.774,1118.165,129799.447,1678.664,75,72,54,PASS
+e5_20261203_140932,50000,0,0,0,0,2951.908,1073.078,133603.205,1687.025,950,1062,1079,PASS

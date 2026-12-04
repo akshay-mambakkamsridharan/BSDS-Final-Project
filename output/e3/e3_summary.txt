@@ -1,4 +1,4 @@
-E3 Read Scalability  run e3_20261202_171328
+E3 Read Scalability  run e3_20261203_135315
 topology        1 shard with 1, 2, 3 replicas; router linux-071, client linux-072
                 replicas = linux-073 linux-074 linux-075 (primary backup1 backup2)
 dataset         datasets/e2_e3_throughput.tsv (sha256 7638a3998821feae51b6a8a558e7872d413411a373a68a280dc6af715ab002ce)
@@ -6,8 +6,8 @@ workload        per trial: load 8 x 10000 Puts from linux-072 (not measured), th
                 at the same time (linux-072 linux-076 linux-077 linux-078), each 8 clients x 10000 Gets
                 (32 clients, 320000 reads per trial); 3 repeats per replica count
 all completed   yes (every trial loaded 80000 records and every read machine completed 80000 reads)
-mean reads/s    1 replica 30303.258, 2 replicas 32200.956, 3 replicas 31704.331 (sum over the read machines)
-3 vs 1 replica  1.046x
+mean reads/s    1 replica 30595.040, 2 replicas 32486.800, 3 replicas 31219.675 (sum over the read machines)
+3 vs 1 replica  1.020x
 increases       no (1 < 2 < 3 replicas)
 pass rule       read throughput increases with more replicas
 result          FAIL
