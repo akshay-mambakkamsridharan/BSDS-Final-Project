@@ -1,12 +1,22 @@
 ===== machines.txt
-linux-071 10.200.125.71 load=0.00 users=0
-linux-072 10.200.125.72 load=0.00 users=0
+linux-071 10.200.125.71 load=0.00 users=2
+linux-072 10.200.125.72 load=0.03 users=0
 linux-073 10.200.125.73 load=0.00 users=0
 linux-074 10.200.125.74 load=0.00 users=0
-linux-075 10.200.125.75 load=0.00 users=0
+linux-075 10.200.125.75 load=0.00 users=2
 linux-076 10.200.125.76 load=0.00 users=0
 linux-077 10.200.125.77 load=0.00 users=0
 linux-078 10.200.125.78 load=0.00 users=0
+
+===== build.txt
+rm -rf *.o server client router
+g++ -Wall -std=c++11   -c ServerPersistence.cpp ServerThread.cpp ServerSocket.cpp ServerMain.cpp ServerStub.cpp
+g++ -Wall -std=c++11   -c Socket.cpp ShardConfig.cpp Messages.cpp
+g++ -Wall -std=c++11   -c ClientSocket.cpp ClientStub.cpp ClientMain.cpp ClientThread.cpp ClientTimer.cpp
+g++ -pthread  -o server ServerPersistence.o ServerThread.o ServerSocket.o ServerMain.o ServerStub.o Socket.o ShardConfig.o Messages.o ClientSocket.o ClientStub.o 
+g++ -pthread  -o client ClientSocket.o ClientStub.o ClientMain.o ClientThread.o ClientTimer.o Socket.o ShardConfig.o Messages.o 
+g++ -Wall -std=c++11   -c RouterThread.cpp RouterMain.cpp
+g++ -pthread  -o router RouterThread.o RouterMain.o Socket.o ShardConfig.o Messages.o ServerSocket.o ServerStub.o ClientSocket.o ClientStub.o 
 
 ===== config.txt
 0 10.200.125.73 52100 primary
@@ -20,27 +30,29 @@ linux-078 10.200.125.78 load=0.00 users=0
 ===== logs/router_linux-071.log
 
 ===== logs/server_0_backup1_linux-074.log
-Recovery time (ms): 2.82368
+Recovery time (ms): 2.65676
 
 ===== logs/server_0_backup2_linux-075.log
-Recovery time (ms): 3.02977
+Recovery time (ms): 2.79455
 
 ===== logs/server_0_primary_linux-073.log
-Recovery time (ms): 2.14982
+Recovery time (ms): 1.5704
 
 ===== logs/server_1_backup1_linux-077.log
-Recovery time (ms): 3.16558
+Recovery time (ms): 2.865
 
 ===== logs/server_1_backup2_linux-078.log
-Recovery time (ms): 2.97582
+Recovery time (ms): 2.41919
 
 ===== logs/server_1_primary_linux-076.log
-Recovery time (ms): 2.66559
+Recovery time (ms): 2.29655
 
 ===== put.txt
-4584.412	1082.809	254640.443	1736.526
+4602.209	1100.014	263154.635	1731.194
+ops 80000
 
 ===== verify.txt
-347.381	232.830	8380.238	5406.505
+349.722	230.054	5898.283	5490.210
+ops 80000
 keys 80000	wrong 0	misrouted 0	disagree 0	unreachable 0
 

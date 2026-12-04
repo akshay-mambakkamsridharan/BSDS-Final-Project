@@ -1,12 +1,12 @@
 ===== machines.txt
-linux-071 10.200.125.71 load=0.08 users=0
-linux-072 10.200.125.72 load=0.24 users=0
+linux-071 10.200.125.71 load=0.05 users=2
+linux-072 10.200.125.72 load=0.11 users=0
 linux-073 10.200.125.73 load=0.02 users=0
-linux-074 10.200.125.74 load=0.04 users=0
-linux-075 10.200.125.75 load=0.03 users=0
-linux-076 10.200.125.76 load=0.02 users=0
-linux-077 10.200.125.77 load=0.00 users=0
-linux-078 10.200.125.78 load=0.05 users=0
+linux-074 10.200.125.74 load=0.26 users=0
+linux-075 10.200.125.75 load=0.02 users=2
+linux-076 10.200.125.76 load=0.25 users=0
+linux-077 10.200.125.77 load=0.04 users=0
+linux-078 10.200.125.78 load=0.08 users=0
 
 ===== build.txt
 rm -rf *.o server client router
@@ -30,50 +30,50 @@ g++ -pthread  -o router RouterThread.o RouterMain.o Socket.o ShardConfig.o Messa
 ===== logs/router_linux-071.log
 
 ===== logs/server_0_backup1_linux-074.log
-Recovery time (ms): 2.87553
+Recovery time (ms): 2.79279
 
 ===== logs/server_0_backup1_linux-074_restart.log
-Recovery time (ms): 1088.72
+Recovery time (ms): 1062.37
 
 ===== logs/server_0_backup2_linux-075.log
-Recovery time (ms): 2.72421
+Recovery time (ms): 2.57519
 
 ===== logs/server_0_backup2_linux-075_restart.log
-Recovery time (ms): 1070.54
+Recovery time (ms): 1079.29
 
 ===== logs/server_0_primary_linux-073.log
-Recovery time (ms): 1.81647
+Recovery time (ms): 2.15219
 
 ===== logs/server_0_primary_linux-073_restart.log
-Recovery time (ms): 909.75
+Recovery time (ms): 950.421
 
 ===== logs/server_1_backup1_linux-077.log
-Recovery time (ms): 3.48671
+Recovery time (ms): 4.27295
 
 ===== logs/server_1_backup2_linux-078.log
-Recovery time (ms): 2.63743
+Recovery time (ms): 3.30688
 
 ===== logs/server_1_primary_linux-076.log
-Recovery time (ms): 2.16312
+Recovery time (ms): 2.49456
 
 ===== probe_no_b1.txt
-504.353	251.892	1294.851	1923.792
+545.372	251.152	1504.545	1790.537
 ops 50
 
 ===== probe_no_b2.txt
-647.992	259.259	1985.294	1501.058
+551.592	266.357	2256.019	1781.216
 ops 50
 
 ===== probe_shard0_down.txt
-697.467	332.472	2018.998	1401.457
+527.861	296.971	1786.544	1834.915
 ops 50
 
 ===== put.txt
-2970.774	1118.165	129799.447	1678.664
+2951.908	1073.078	133603.205	1687.025
 ops 50000
 
 ===== verify.txt
-346.046	233.042	3967.873	3604.723
+339.566	218.625	16233.104	3502.938
 ops 50000
 keys 50000	wrong 0	misrouted 0	disagree 0	unreachable 0
 

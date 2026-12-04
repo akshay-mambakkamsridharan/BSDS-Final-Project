@@ -1,11 +1,11 @@
-E2 Write Scalability  run e2_20261202_143418
+E2 Write Scalability  run e2_20261203_134148
 topology        1, 2, 3 shards x 3 nodes; router linux-071, client linux-072
-                shard 0 = linux-073 linux-074 linux-075, shard 1 = linux-076 linux-077 linux-078, shard 2 = linux-080 linux-081 linux-082
+                shard 0 = linux-073 linux-074 linux-075, shard 1 = linux-076 linux-077 linux-078, shard 2 = linux-082 linux-084 linux-085
 dataset         datasets/e2_e3_throughput.tsv (sha256 7638a3998821feae51b6a8a558e7872d413411a373a68a280dc6af715ab002ce)
 workload        8 clients x 10000 Puts per trial, 3 repeats per shard count
 all completed   yes (every trial completed 80000 writes)
-mean writes/s   1 shard 944.958, 2 shards 1802.381, 3 shards 2377.674
-3 vs 1 shard    2.516x (needs >= 1.8)
+mean writes/s   1 shard 957.644, 2 shards 1771.591, 3 shards 2369.994
+3 vs 1 shard    2.475x (needs >= 1.8)
 increases       yes (1 < 2 < 3 shards)
 pass rule       throughput increases with shard count and 3 shards >= 1.8 x 1 shard
 result          PASS

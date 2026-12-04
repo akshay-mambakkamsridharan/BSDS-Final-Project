@@ -25,7 +25,7 @@
 set -u
 
 # ---------------------------------------------------------------- settings
-KUSER=zkarthikb
+KUSER=YOUR_KHOURY_USERNAME      # replace with your Khoury username (passwordless SSH key required)
 DOMAIN=khoury.northeastern.edu
 
 ROUTER_HOST=linux-071

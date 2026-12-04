@@ -8,6 +8,12 @@ and writes PNG files next to them:
   output/e2/e2_write_latency.png     average write latency vs number of shards
   output/e3/e3_read_throughput.png   reads/s vs number of replicas
   output/e3/e3_cpu_bottleneck.png    busiest router core vs busiest replica core
+  output/e4/e4_recovery_time.png     each node's recovery time after kill -9, vs the 5 s limit
+  output/e5/e5_recovery_time.png     shard 0 nodes' recovery time after restart
+  output/e5/e5_probe_latency.png     probe Gets answered at each failure stage
+
+E4 and E5 recovery times are read from the server logs in e4_raw.txt and
+e5_raw.txt ("Recovery time (ms): ..."), not from the CSV columns.
 
 Every number on a graph comes from those CSV files. Columns show the mean of
 the trials; the thin whisker shows the lowest and highest trial.
@@ -27,6 +33,8 @@ from matplotlib.patches import FancyBboxPatch, Rectangle  # noqa: E402
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 E2_CSV = os.path.join(REPO, "output", "e2", "e2_results.csv")
 E3_CSV = os.path.join(REPO, "output", "e3", "e3_results.csv")
+E4_RAW = os.path.join(REPO, "output", "e4", "e4_raw.txt")
+E5_RAW = os.path.join(REPO, "output", "e5", "e5_raw.txt")
 
 # reference palette (light): surface, ink, chrome, categorical slots 1 and 2
 SURFACE = "#fcfcfb"
@@ -206,6 +214,93 @@ def cpu_chart(path, rows):
     print("wrote", os.path.relpath(path, REPO))
 
 
+def raw_sections(path):
+    """{section name: text} from a raw file made of '===== name' headings."""
+    out, name = {}, None
+    for line in open(path):
+        if line.startswith("===== "):
+            name = line[6:].strip()
+            out[name] = ""
+        elif name:
+            out[name] += line
+    return out
+
+
+def restart_recovery(sections):
+    """[(label, ms)] for every node's restart log, in shard and chain order."""
+    order = {"primary": 0, "backup1": 1, "backup2": 2}
+    found = []
+    for name, text in sections.items():
+        if name.startswith("logs/server_") and name.endswith("_restart.log"):
+            _, shard, role = name[len("logs/"):].split("_")[:3]
+            ms = float(text.split("Recovery time (ms):")[1].split()[0])
+            found.append((int(shard), order[role], "shard %s\n%s" % (shard, role), ms))
+    return [(label, ms) for _, _, label, ms in sorted(found)]
+
+
+def recovery_chart(path, nodes, title, subtitle, footnote, limit_ms=None):
+    labels = [n for n, _ in nodes]
+    values = [v for _, v in nodes]
+    xs = list(range(1, len(nodes) + 1))
+    top = (limit_ms if limit_ms else max(values)) * 1.15
+    fig, ax = plt.subplots(figsize=(FIG_W, FIG_H), dpi=DPI)
+    fig.subplots_adjust(left=0.13, right=0.97, top=0.80, bottom=0.20)
+    ax.set_xlim(0.4, len(xs) + 0.6)
+    ax.set_ylim(0, top)
+    style(ax, title, subtitle, "Node restarted", "Recovery time (ms)")
+    ax.set_xticks(xs)
+    ax.set_xticklabels(labels)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: "{:,.0f}".format(v)))
+    w = 0.16 if len(xs) <= 3 else 0.32
+    for x, v in zip(xs, values):
+        column(ax, x, v, w, BLUE)
+        ax.annotate("{:,.0f}".format(v), (x, v), xytext=(0, 4), textcoords="offset points",
+                    ha="center", va="bottom", color=INK, fontsize=9, fontweight="semibold")
+    if limit_ms:
+        ax.axhline(limit_ms, color=INK, linewidth=1.5, zorder=5)
+        ax.annotate("limit {:,.0f} ms".format(limit_ms), (xs[-1] + 0.5, limit_ms), xytext=(0, 4),
+                    textcoords="offset points", ha="right", va="bottom", color=INK_2, fontsize=8.5)
+    fig.text(0.02, 0.025, footnote, color=MUTED, fontsize=7.5)
+    fig.savefig(path, facecolor=SURFACE)
+    plt.close(fig)
+    print("wrote", os.path.relpath(path, REPO))
+
+
+def probe_chart(path, sections):
+    stages = [("probe_no_b2.txt", "backup2 down"), ("probe_no_b1.txt", "backup1 and\nbackup2 down"),
+              ("probe_shard0_down.txt", "all of\nshard 0 down")]
+    xs, labels, avg, lo, hi = [], [], [], [], []
+    for i, (name, label) in enumerate(stages, 1):
+        lines = sections[name].split("\n")
+        a, mn, mx, _ = (float(v) / 1000 for v in lines[0].split())
+        ops = lines[1].split()[1]
+        xs.append(i)
+        labels.append("%s\n%s of %d answered" % (label, ops, PROBE_OPS))
+        avg.append(a); lo.append(mn); hi.append(mx)
+    fig, ax = plt.subplots(figsize=(FIG_W, FIG_H), dpi=DPI)
+    fig.subplots_adjust(left=0.13, right=0.97, top=0.80, bottom=0.24)
+    ax.set_xlim(0.4, len(xs) + 0.6)
+    ax.set_ylim(0, max(hi) * 1.18)
+    style(ax, "E5: the router keeps answering as shard 0 fails",
+          "1 client x 50 Gets through the router after each shard 0 node is killed",
+          "", "Get latency (ms)")
+    ax.set_xticks(xs)
+    ax.set_xticklabels(labels)
+    w = 0.16
+    for x, m, a, b in zip(xs, avg, lo, hi):
+        column(ax, x, m, w, BLUE)
+        whisker(ax, x, a, b, w)
+        ax.annotate("{:.2f} ms".format(m), (x, b), xytext=(0, 5), textcoords="offset points",
+                    ha="center", va="bottom", color=INK, fontsize=9, fontweight="semibold")
+    fig.text(0.02, 0.025, "Column: average of 50 Gets. Whisker: fastest to slowest. Answered = a reply came back (status not checked).", color=MUTED, fontsize=7.5)
+    fig.savefig(path, facecolor=SURFACE)
+    plt.close(fig)
+    print("wrote", os.path.relpath(path, REPO))
+
+
+PROBE_OPS = 50
+
+
 def main():
     e2 = read_rows(E2_CSV)
     e3 = read_rows(E3_CSV)
@@ -225,6 +320,19 @@ def main():
                   "Number of replicas (1 shard)", "Reads per second",
                   "Dashed: linear scaling.", "linear scaling")
     cpu_chart(os.path.join(REPO, "output", "e3", "e3_cpu_bottleneck.png"), e3)
+
+    e4 = raw_sections(E4_RAW)
+    recovery_chart(os.path.join(REPO, "output", "e4", "e4_recovery_time.png"), restart_recovery(e4),
+                   "E4: every node recovers well within 5 seconds",
+                   "50,000 keys on 2 shards x 3 nodes, all nodes killed with kill -9 and restarted",
+                   "Recovery time as printed by each server: snapshot load, WAL replay and catch-up from a peer.",
+                   limit_ms=5000)
+    e5 = raw_sections(E5_RAW)
+    recovery_chart(os.path.join(REPO, "output", "e5", "e5_recovery_time.png"), restart_recovery(e5),
+                   "E5: shard 0 nodes' recovery time after restart",
+                   "Restarted primary first, then backup1, then backup2; 50,000 keys written before the failures",
+                   "Recovery time as printed by each server: snapshot load, WAL replay and catch-up from a peer.")
+    probe_chart(os.path.join(REPO, "output", "e5", "e5_probe_latency.png"), e5)
 
 
 if __name__ == "__main__":

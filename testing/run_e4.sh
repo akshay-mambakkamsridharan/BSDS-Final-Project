@@ -24,7 +24,7 @@
 set -u
 
 # ---------------------------------------------------------------- settings
-KUSER=akshaym5
+KUSER=YOUR_KHOURY_USERNAME      # replace with your Khoury username (passwordless SSH key required)
 DOMAIN=khoury.northeastern.edu
 
 ROUTER_HOST=linux-071
@@ -255,7 +255,7 @@ for s in 0 1; do
 		h=${shard_hosts[$i]}
 		r=${ROLES[$i]}
 		rt_line=$(rsh "$h" "grep 'Recovery time' ~/$REMOTE_RUN/logs/server_${s}_${r}_${h}_restart.log" 2>/dev/null || echo "")
-		rt_ms=$(echo "$rt_line" | grep -oE '[0-9]+' | tail -1)
+		rt_ms=$(echo "$rt_line" | awk 'NF { printf "%d", $NF + 0.5 }')   # whole ms, rounded
 		[ -z "$rt_ms" ] && rt_ms=0
 		log "  shard $s $r on $h: ${rt_ms} ms"
 		RECOVERY_CSV+="${RECOVERY_CSV:+,}$rt_ms"
