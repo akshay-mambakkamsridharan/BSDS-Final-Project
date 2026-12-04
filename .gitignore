@@ -2,6 +2,6 @@
 *.py
 
 # Internal testing log (not submitted)
-TESTING_CHANGES.md
 testing/make_graphs.py
 TESTING_CHANGES.md
+.DS_Store
